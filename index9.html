@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>SDGs 性別平權-情境題</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Microsoft JhengHei", sans-serif;
+    background: url('themepark.jpg') no-repeat center center fixed;
+    background-size: cover;
+    overflow: hidden;
+  }
+  header {
+    position: fixed;
+    width: 100%;
+    top: 0;
+    left: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 20px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 2px 2px 4px #000;
+  }
+  #gameContainer {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+  }
+  .flower {
+    position: absolute;
+    cursor: pointer;
+    transition: transform 0.3s;
+  }
+  .questionBox {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,255,255,0.9);
+    border-radius: 12px;
+    padding: 20px;
+    display: none;
+    z-index: 100;
+  }
+  .questionBox h3 { margin: 0 0 10px 0; }
+  .dragItem {
+    padding: 5px 10px;
+    margin: 5px;
+    background: #ffeb3b;
+    display: inline-block;
+    cursor: grab;
+    border-radius: 6px;
+  }
+  .dropZone {
+    width: 45%;
+    min-height: 60px;
+    display: inline-block;
+    vertical-align: top;
+    margin: 10px;
+    padding: 10px;
+    border: 2px dashed #fff;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.3);
+    color: #fff;
+  }
+  #resultBox {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    padding: 30px;
+    text-align: center;
+    display: none;
+    z-index: 200;
+  }
+  #startScreen {
+    position: fixed;
+    top: 0; left:0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 300;
+  }
+  #startScreen button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: none;
+    background-color: #ff5722;
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+<audio id="bgMusic" src="background.mp3" autoplay loop></audio>
+<header>
+  <div>SDGs 性別平權-情境題</div>
+  <div>答對題數: <span id="score">0</span></div>
+</header>
+
+<div id="gameContainer"></div>
+
+<div id="startScreen">
+  <div>
+    <h2>遊戲說明</h2>
+    <p>☆請點選畫面中的花朵，每組花朵會搭配 1 個題組。</p>
+    <p>☆每個題組都有 2 個觀念，請將行為或語句拖進「性別平等 / 不平等」兩邊的框中。</p>
+    <p>☆結局會依答對題數給予不同等級的結果，例如：再加油、進步中、平權達人。</p>
+    <p>☛如果等級是「再加油」、「進步中」，會出現「再次挑戰」按鈕。</p>
+    <p>☛如果等級是平權達人(答對 8 題以上)，會出現「下載學習證書」按鈕。</p>
+    <button id="startBtn">開始遊戲</button>
+  </div>
+</div>
+
+<div class="questionBox" id="questionBox">
+  <h3 id="questionTitle">題目</h3>
+  <div id="dragItems"></div>
+  <div style="margin-top: 15px;">
+    <div class="dropZone" id="equalZone">性別平等</div>
+    <div class="dropZone" id="unequalZone">不平等</div>
+  </div>
+  <button id="submitAnswer" style="margin-top:15px;">提交答案</button>
+</div>
+
+<div id="resultBox">
+  <h2 id="finalResult"></h2>
+  <button id="retryBtn" style="display:none;">再次挑戰</button>
+  <button id="certificateBtn" style="display:none;">下載學習證書</button>
+</div>
+
+<script>
+const questions = [
+  {items:["女生也能當工程師","男生不應該哭"], answers:["equal","unequal"]},
+  {items:["女生可以參加足球比賽","職場中性別不應限制職位"], answers:["equal","equal"]},
+  {items:["男生不必做家務","女性薪資應平等"], answers:["unequal","equal"]},
+  {items:["家務由性別決定","男女皆可參與科技創新"], answers:["unequal","equal"]},
+  {items:["女性與男性享有同等教育權","性別角色刻板印象應打破"], answers:["equal","equal"]}
+];
+
+let score = 0;
+let answered = 0;
+let currentQuestion = null;
+
+const gameContainer = document.getElementById('gameContainer');
+
+function randomPosition() {
+  const x = Math.random() * (window.innerWidth - 100);
+  const y = Math.random() * (window.innerHeight/2) + window.innerHeight/2;
+  const scale = [1,1.2,1.5][Math.floor(Math.random()*3)];
+  return {x, y, scale};
+}
+
+function createFlowers() {
+  questions.forEach((q, index)=>{
+    const pos = randomPosition();
+    const flower = document.createElement('img');
+    flower.src = 'flower.png';
+    flower.className = 'flower';
+    flower.style.left = pos.x+'px';
+    flower.style.top = pos.y+'px';
+    flower.style.transform = `scale(${pos.scale})`;
+    flower.dataset.index = index;
+    flower.addEventListener('click',()=>showQuestion(index, flower));
+    gameContainer.appendChild(flower);
+  });
+}
+
+function showQuestion(index, flower) {
+  currentQuestion = index;
+  document.getElementById('questionBox').style.display = 'block';
+  document.getElementById('dragItems').innerHTML = '';
+  questions[index].items.forEach((item,i)=>{
+    const div = document.createElement('div');
+    div.className='dragItem';
+    div.draggable=true;
+    div.dataset.answer = questions[index].answers[i];
+    div.innerText = item;
+    div.addEventListener('dragstart', dragStart);
+    document.getElementById('dragItems').appendChild(div);
+  });
+  flower.style.display='none';
+}
+
+function dragStart(e) { e.dataTransfer.setData('text', e.target.dataset.answer + '|' + e.target.innerText); }
+
+function allowDrop(e) { e.preventDefault(); }
+function drop(e) {
+  e.preventDefault();
+  const data = e.dataTransfer.getData('text').split('|');
+  const answer = data[0], text=data[1];
+  const div = document.createElement('div');
+  div.innerText = text;
+  e.target.appendChild(div);
+  div.dataset.answer = answer;
+}
+
+document.getElementById('submitAnswer').addEventListener('click', ()=>{
+  const equalZone = document.getElementById('equalZone');
+  const unequalZone = document.getElementById('unequalZone');
+  let correct=0;
+  for(let div of equalZone.children){
+    if(div.dataset.answer=='equal') correct++;
+  }
+  for(let div of unequalZone.children){
+    if(div.dataset.answer=='unequal') correct++;
+  }
+  if(correct===2) score++;
+  answered++;
+  document.getElementById('score').innerText = score;
+  document.getElementById('questionBox').style.display='none';
+  equalZone.innerHTML='';
+  unequalZone.innerHTML='';
+  if(answered===questions.length) showResult();
+});
+
+function showResult() {
+  const resultBox = document.getElementById('resultBox');
+  resultBox.style.display='block';
+  const finalResult = document.getElementById('finalResult');
+  if(score<=2) {
+    finalResult.innerText='再加油';
+    document.getElementById('retryBtn').style.display='inline-block';
+  } else if(score<=4) {
+    finalResult.innerText='進步中';
+    document.getElementById('retryBtn').style.display='inline-block';
+  } else {
+    finalResult.innerText='平權達人';
+    document.getElementById('certificateBtn').style.display='inline-block';
+  }
+}
+
+document.getElementById('retryBtn').addEventListener('click', ()=>{
+  location.reload();
+});
+
+document.getElementById('certificateBtn').addEventListener('click', ()=>{
+  window.location.href='certificate.html';
+});
+
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('startScreen').style.display='none';
+  createFlowers();
+});
+
+// Drag & Drop
+document.querySelectorAll('.dropZone').forEach(zone=>{
+  zone.addEventListener('dragover', allowDrop);
+  zone.addEventListener('drop', drop);
+});
+</script>
+</body>
+</html>
